@@ -14,7 +14,7 @@ const en = {
 const zh = {
   skip: '跳到主要內容', toTop: '回到最前面', nav: '段落', menu: '選單', close: '關閉', soundPlay: '播放聲音', soundMute: '靜音',
   n1: '預告', n2: '故事', n3: '劇照', n4: '角色', n5: '關於', n6: '聯絡',
-  heroSub: '原創懸疑影集', back: '早安。很高興您又回來了。', countWithMe: '跟我一起倒數', call: '好，哈洛溪鎮！\u200b跟我一起倒數！', ten: '十', nine: '九', eight: '八', seven: '七', six: '六', five: '五', four: '四', three: '三', two: '二', one: '一',
+  heroSub: '原創懸疑影集', hook: '他們被告知，等三天就好。\u200b那是一年前的事了。', back: '早安。很高興您又回來了。', countWithMe: '跟我一起倒數', call: '好，哈洛溪鎮！\u200b跟我一起倒數！', ten: '十', nine: '九', eight: '八', seven: '七', six: '六', five: '五', four: '四', three: '三', two: '二', one: '一',
   trH: '預告片\u200b就快到了。', trP: '在那之前，先看看鎮上平常的晚上。這段沒有聲音，您的電視沒有壞。', pause: '暫停畫面', play: '播放畫面',
   s1: '一年前，\u200b凌晨\u00a012\u00a0點\u00a007\u00a0分，\u200b離哈洛溪鎮\u200b四十英里的地方，\u200b發生了爆炸。', s2: '全鎮的人\u200b都在看新聞。',
   s3: '哈洛溪鎮\u200b被請求\u200b等一等。\u200b三天後\u200b開始撤離。', s4: '車沒有來。',
@@ -144,19 +144,31 @@ function soundLabel() {
   root.classList.toggle('loud', on);
 }
 function say(id, vol = .9, at = 0) { if (on) play(id, vol, null, at) }
+/* music: each piece belongs to one place in the night, plays through once there, and fades if the visitor moves on */
+const cues = {};
+function cue(id, vol, wait, here) {
+  const c = cues[id] ??= {};
+  if (here && on && !c.set) {
+    c.set = true; c.wait = setTimeout(() => { c.gain = play(id, vol); hush(true) }, wait);
+  } else if (!here && c.set) {
+    c.set = false; clearTimeout(c.wait); c.gain?.then(g => g?.gain.setTargetAtTime(0, ac.currentTime, .6)); c.gain = null; hush(false);
+  }
+}
+let music = false;
+function hush(yes) { music = yes; bed() }                    /* the clock steps back while music plays */
 function bed() {
   if (!ac) return;
   const now = ac.currentTime; out.gain.cancelScheduledValues(now); out.gain.setTargetAtTime(on && !document.hidden ? 1 : 0, now, .18);
   if (on && !document.hidden) ac.resume(); else setTimeout(() => { if (!on || document.hidden) ac.suspend() }, 900);
-  ticking?.then(g => g?.gain.setTargetAtTime(stopped ? 0 : .5, ac.currentTime, .02));
+  ticking?.then(g => g?.gain.setTargetAtTime(stopped ? 0 : music ? .12 : .5, ac.currentTime, stopped ? .02 : .2));
 }
 $('#sound').onclick = $('#soundHero').onclick = () => {
   on = !on;
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination);
-    play('wind', .8, [.1, 22.11]); ticking = play('clock', stopped ? 0 : .5, [.1, 24.1]); load('tree'); load('evening'); load('goodnight');
+    play('wind', .8, [.1, 22.11]); ticking = play('clock', stopped ? 0 : .5, [.1, 24.1]); load('tree'); load('tonight'); load('goodnight'); load('yearlater'); load('hymn');
   }
-  soundLabel(); bed();
+  soundLabel(); bed(); tune(); request();
 };
 document.addEventListener('visibilitychange', () => { bed(); request() });
 
@@ -173,24 +185,27 @@ const secs = $$('main > section'), hero = $('#top'), story = $('#story'), count 
 const beats = $$('.beat'), nums = $$('.numbers > *'), said = $$('.said p');
 const clock = $('#clock'), lower = $('#lower'), ticker = $('#ticker');
 const bits = $$('.smile .bit');
-const LIT = 11, TEN = 2.67, BEAT = 1.15;
-let step = -1, section = '', stopped = false, queued = false, endSaid = false, greeted = false;
+const V2 = 2100, V3 = 4900, VEND = 8300, HYMN = 3500, LIT = 11, TEN = 2.67, BEAT = 1.15;
+let step = -1, section = '', stopped = false, queued = false, endSaid = false, greeted = false, wrong = false, eyes = false;
+let line = -1, talk = [], began = 0, voiced = null, heard = false, full = 0;
+const look = $('#look');
 const through = s => { const r = s.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)) };
-const here = () => secs.findLast(s => s.getBoundingClientRect().top <= innerHeight * .5) || hero;
+const here = () => secs.findLast(s => s.offsetHeight && s.getBoundingClientRect().top <= innerHeight * .5) || hero;
 function request() { if (!queued) { queued = true; requestAnimationFrame(draw) } }
 
 function draw() {
   queued = false;
   const s = here(), id = s.id, r = s.getBoundingClientRect(), moving = root.classList.contains('motion');
-  const read = clamp(scrollY / Math.max(1, root.scrollHeight - innerHeight));
+  const read = clamp(scrollY / Math.max(1, (root.classList.contains('onair') ? full : root.scrollHeight) - innerHeight));
   bits.forEach((b, i) => b.classList.toggle('up', read * bits.length > i + .02 + (i === bits.length - 1 ? .8 : 0)));
 
   /* the clock runs as you read, and stops at 12:07 */
   const f = clamp((innerHeight * .5 - r.top) / r.height), a = +s.dataset.from, b = +s.dataset.to;
-  const m = Math.floor(a + (b - a) * (id === 'count' ? clamp(f * 4) : id === 'top' ? through(hero) : f)) % 1440;
-  clock.textContent = `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m >= 720 ? 'PM' : 'AM'}`;
-  const st = m === 7; if (st !== stopped) { stopped = st; root.classList.toggle('stopped', st); bed() }
-  root.classList.toggle('day', (secs.findLast(x => x.getBoundingClientRect().top <= 40) || hero).matches('.morning,.contact'));
+  const m = Math.floor(a + (b - a) * (id === 'count' ? clamp(f * 5) : id === 'top' ? through(hero) : f)) % 1440;
+  const m7 = wrong ? 7 : m;
+  clock.textContent = `${Math.floor(m7 / 60) % 12 || 12}:${String(m7 % 60).padStart(2, '0')} ${m7 >= 720 ? 'PM' : 'AM'}`;
+  const st = m7 === 7; if (st !== stopped) { stopped = st; root.classList.toggle('stopped', st); bed() }
+  root.classList.toggle('day', (secs.findLast(x => x.offsetHeight && x.getBoundingClientRect().top <= 40) || hero).matches('.morning,.contact'));
 
   root.classList.toggle('flat', !(['top', 'count', 'end'].includes(id) || (moving && id === 'story')));
 
@@ -203,17 +218,17 @@ function draw() {
   if (moving) {
     const p = through(story) * beats.length, k = Math.min(beats.length - 1, Math.floor(p));
     beats.forEach((e, i) => { e.classList.toggle('on', i === k); e.classList.toggle('was', i === k - 1); e.style.zIndex = i === k ? 2 : 1; if (i === k) e.style.setProperty('--b', clamp(p - k).toFixed(3)) });
+    cue('yearlater', .75, 250, id === 'story' && k >= 4);
     wake();
     const c = through(count);
-    count.style.setProperty('--on', clamp((c - .06) / .1)); count.style.setProperty('--h', c.toFixed(3));
-    const line = c < .16 ? -1 : c < .4 ? 0 : c < .68 ? 1 : 2;
-    said.forEach((e, i) => e.classList.toggle('on', i === line));
-    if (id === 'count' && line >= 0) { if (!greeted) { greeted = true; say('evening', 1.8) } } else if (id !== 'count') greeted = false;
-   
+    count.style.setProperty('--h', c.toFixed(3));
+    if ((id === 'story' || id === 'characters' || id === 'count') && look.preload === 'none') { look.preload = 'auto'; look.load() }
+    if (c > 0 && c < 1 && !greeted) address(); else if (id !== 'count' && greeted) leave();
   }
-  const atEnd = end.getBoundingClientRect().top < innerHeight * .15;
+  const atEnd = end.offsetHeight > 0 && end.getBoundingClientRect().top < innerHeight * .15;
   if (atEnd && !endSaid) { endSaid = true; say('goodnight'); store.set('syitm-seen', '1') }
   if (!atEnd) endSaid = false;
+  cue('hymn', .8, HYMN, atEnd);
 
   lower.classList.toggle('on', id !== 'count' && !(id === 'top' && (!moving || h < .99)));
   if (id !== section) {
@@ -236,7 +251,43 @@ function show(n) {
 }
 function lightUp(cut) {
   timers.forEach(clearTimeout); timers = []; show(LIT);
+  if (!cut) timers.push(setTimeout(slip, 3400));
   if (cut) voice?.then(g => g?.gain.setTargetAtTime(0, ac.currentTime, .25));
+}
+/* once, while the town is still cheering, something is wrong for a second: the sound drops out, the snow
+   hangs in the air and the clock says 12:07. Then the evening carries on. */
+function slip() {
+  if (section !== 'top' || through(hero) > .75 || calm.matches) return;
+  const hush = v => voice?.then(g => g?.gain.setTargetAtTime(v, ac.currentTime, v ? .06 : .008));
+  wrong = true; hero.classList.add('wrong'); hush(0); draw();
+  setTimeout(() => { wrong = false; hero.classList.remove('wrong'); hush(1); draw() }, 1250);
+}
+/* 12:07. Walter speaks on time, never on scroll position. The first time, the page simply ends at his desk
+   until he has finished, so nobody can flick past him; a link, a key or Escape lets the visitor go at once. */
+const LINES = [[500, () => sayLine(0)], [V2, () => sayLine(1)], [V3 - 1100, () => stare(true)], [V3, () => sayLine(2)], [VEND, free]];
+function sayLine(n) { line = n; said.forEach((e, i) => e.classList.toggle('on', i === n)) }
+function address() {
+  greeted = true; began = performance.now(); count.classList.add('live');
+  if (!heard) { full = root.scrollHeight; root.classList.add('onair') }
+  talk = LINES.map(([ms, fn]) => setTimeout(fn, ms)); tune();
+}
+function tune() {                                            /* his voice, picked up mid-sentence if sound comes on late */
+  const gone = (performance.now() - began) / 1000;
+  if (on && greeted && !voiced && gone < VEND / 1000 - 1) voiced = play('tonight', 1.15, null, gone);
+}
+function free() { heard = true; root.classList.remove('onair'); request() }
+function leave() {
+  greeted = false; talk.forEach(clearTimeout); sayLine(-1); stare(false); count.classList.remove('live'); free();
+  voiced?.then(g => g?.gain.setTargetAtTime(0, ac.currentTime, .15)); voiced = null;
+}
+addEventListener('click', e => { if (e.target.closest?.('a[href^="#"]')) free() }, true);
+addEventListener('keydown', e => { if (['Escape', 'Tab', 'End'].includes(e.key)) free() }, true);
+/* on "That's you" Walter lifts his eyes from the page and looks at the visitor */
+function stare(yes) {
+  if (yes === eyes) return; eyes = yes;
+  const seen = () => { if (eyes) look.classList.add('on') };
+  if (!yes) { look.classList.remove('on'); setTimeout(() => { if (!eyes) { look.pause(); look.currentTime = 0 } }, 350); return }
+  look.currentTime = 0; look.play().then(seen, seen);      /* if the browser won't play it, the still of the look is shown */
 }
 const at = (s, n) => timers.push(setTimeout(() => n === LIT ? lightUp() : show(n), s * 1000));
 async function countdown() {
@@ -287,11 +338,13 @@ function sow(s, w, h, d) {
     return { x: Math.random() * (w + 120) - 60, y: Math.random() * (h + 80) - 40, r: (l.r[0] + z * (l.r[1] - l.r[0])) * k, v: (l.v[0] + (z * .6 + Math.random() * .4) * (l.v[1] - l.v[0])) * k, a: l.a * rnd(.55, 1), p: Math.random() * 6.28, q: rnd(1.4, 4), e: rnd(.8, 1.2) };
   }));
 }
-let falling = false, then = 0, lastY = scrollY;
+let falling = false, then = 0, held = 0, was = 0, lastY = scrollY;
 function wake() { if (!falling && !calm.matches && !document.hidden && skies.some(live)) { falling = true; then = 0; requestAnimationFrame(fall) } }
 function fall(now) {
   if (calm.matches || document.hidden || !skies.some(live)) { falling = false; return }
-  const dt = then ? Math.min(.05, (now - then) / 1000) : .016, t = now / 1000; then = now;
+  if (wrong) { then = now; held += now - was; was = now; requestAnimationFrame(fall); return }
+  was = now;
+  const dt = then ? Math.min(.05, (now - then) / 1000) : .016, t = (now - held) / 1000; then = now;
   const scrolled = clamp(scrollY - lastY, -160, 160); lastY = scrollY;
   const wind = 16 + 15 * Math.sin(t * .21) + 9 * Math.sin(t * .53 + 1.3) + 5 * Math.sin(t * 1.27 + 4);
   for (const s of skies) if (live(s)) {
@@ -327,6 +380,7 @@ document.addEventListener('visibilitychange', wake);
 
 function mode() {
   root.classList.toggle('motion', !calm.matches);
+  if (calm.matches) leave();
   if (calm.matches) wants = false;
   playLabel(); roll(); wake(); request();
 }

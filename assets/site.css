@@ -75,7 +75,10 @@ html:lang(zh-Hant) .end .lettering{letter-spacing:.22em}
 .hero .stage::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgb(6 9 14/.55) 45%,rgb(6 9 14/.9));pointer-events:none}
 .hero-text{position:absolute;z-index:2;inset:auto var(--gut) clamp(40px,8vh,84px);display:grid;justify-items:start;gap:10px}
 .hero .lettering{font-size:min(4.3vw,6.2rem);white-space:nowrap}
-.hero-sub{font:400 clamp(1.05rem,1.5vw,1.35rem)/1.4 var(--serif)}
+.hero-hook{font:400 clamp(1.3rem,2.15vw,2rem)/1.35 var(--serif);text-wrap:balance}
+html:lang(zh-Hant) .hero-hook{word-break:keep-all}
+.hero-sub{font-size:clamp(.92rem,1.05vw,1rem);line-height:1.4;opacity:.82}
+.motion .wrong .plate img{filter:brightness(.42) saturate(.55)}
 .count-btn,.line-btn{min-height:46px;padding:0 22px;border:1px solid currentColor;display:inline-flex;align-items:center;text-decoration:none;font-size:.95rem;transition:background .25s,color .25s}
 .count-btn{margin-top:14px;background:var(--tape);color:var(--ink);border-color:var(--tape);font-weight:600}
 .count-btn:hover{background:#efdfb6}
@@ -149,13 +152,17 @@ html:lang(zh-Hant) .beat p{line-height:1.5!important;max-width:calc(16em + 2*var
 
 /* 12:07 */
 .count{background:#000}
-.motion .count{height:480vh}
+.motion .count{height:230vh}.onair .count~*,.onair footer{display:none}
 .count .stage{min-height:100vh;min-height:100svh;background:#000}
 .desk{object-position:56% 50%}
-.motion .desk{opacity:var(--on,0);transform:scale(calc(1.02 + .1*var(--h,0)));transform-origin:55% 42%}
+.motion .count .look.desk{opacity:0}.motion .count.live .look.desk.on{opacity:1}
+.look{object-fit:cover}
+.motion .desk{opacity:0;transition:opacity .6s}.motion .live .desk:not(.look){opacity:1}
+.motion .look.desk{transition:opacity .2s}
+.motion .desk{transform:scale(calc(1.02 + .1*var(--h,0)));transform-origin:55% 42%}
 .count .stage::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgb(4 6 9/.85) 60%,#040609)}
 .bug{position:absolute;z-index:2;top:88px;right:var(--gut);width:clamp(96px,9vw,138px);aspect-ratio:268/82;background:url(img/ch13-live.png) center/contain no-repeat}
-.motion .count .bug{opacity:var(--on,0)}
+.motion .count .bug{opacity:0;transition:opacity .4s}.motion .count.live .bug{opacity:1}
 html:not(.motion) .beat .bug{top:20px}
 .said{position:absolute;z-index:2;left:var(--gut);right:var(--gut);bottom:clamp(48px,10vh,110px);font:400 clamp(2.1rem,5.4vw,5.4rem)/1.16 var(--serif)}
 .said p{line-height:1.2!important;text-wrap:balance}
@@ -223,7 +230,7 @@ dialog::backdrop{background:rgb(4 6 10/.94)}
   .about-cols{grid-template-columns:1fr}
   .end>img{object-position:86% 50%}
   .dim{background:linear-gradient(transparent 35%,rgb(3 5 8/.85) 75%)}
-  .motion .story{height:560vh}.motion .count{height:400vh}
+  .motion .story{height:560vh}.motion .count{height:220vh}
 }
 @media (prefers-reduced-motion:no-preference){.motion{scroll-behavior:auto}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation:none!important}}
@@ -242,3 +249,6 @@ html:not(.motion) .snow{display:none}
 html:lang(zh-Hant) .numbers em{word-break:keep-all}
 @media (max-width:760px){.tool .spk{display:none}.dawn img{object-position:7% 50%}}
 @media (max-width:760px){.smile{width:50px;height:44px}.smile svg{width:46px}}
+
+/* Chinese on a phone: the opening has one more line, so it sits lower and clears the banner on the tree */
+@media (max-width:700px){html:lang(zh-Hant) .hero-hook{line-height:1.4}html:lang(zh-Hant) .hero-text{transform:translateY(30px)}}
