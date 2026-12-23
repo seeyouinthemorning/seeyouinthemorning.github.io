@@ -130,12 +130,12 @@ $('#lang').onclick = () => {
 
 /* ---------- sound: silent until asked ---------- */
 let on = false, ac, out, ticking; const buf = {};
-const load = id => buf[id] ??= fetch(`assets/audio/${id}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b));
+const load = id => buf[id] ??= fetch(`assets/audio/${id}.mp3?v=4`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b));
 function play(id, vol, loop, at = 0) {
   return load(id).then(b => {
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(out);
     if (loop) { s.loop = true; [s.loopStart, s.loopEnd] = loop }   /* the files overlap themselves here, so no seam */
-    s.start(0, at); return g;
+    s.start(0, typeof at === 'function' ? at() : at); return g;
   }).catch(() => {});
 }
 function soundLabel() {
@@ -185,7 +185,7 @@ const secs = $$('main > section'), hero = $('#top'), story = $('#story'), count 
 const beats = $$('.beat'), nums = $$('.numbers > *'), said = $$('.said p');
 const clock = $('#clock'), lower = $('#lower'), ticker = $('#ticker');
 const bits = $$('.smile .bit');
-const V2 = 2100, V3 = 4900, VEND = 8300, HYMN = 3500, LIT = 11, TEN = 2.67, BEAT = 1.15;
+const V1 = 900, V2 = 2300, V3 = 5400, VLOOK = 0, VEND = 9600, HYMN = 3500, LIT = 11, TEN = 2.67, BEAT = 1.15;
 let step = -1, section = '', stopped = false, queued = false, endSaid = false, greeted = false, wrong = false, eyes = false;
 let line = -1, talk = [], began = 0, voiced = null, heard = false, full = 0;
 const look = $('#look');
@@ -264,7 +264,7 @@ function slip() {
 }
 /* 12:07. Walter speaks on time, never on scroll position. The first time, the page simply ends at his desk
    until he has finished, so nobody can flick past him; a link, a key or Escape lets the visitor go at once. */
-const LINES = [[500, () => sayLine(0)], [V2, () => sayLine(1)], [V3 - 1100, () => stare(true)], [V3, () => sayLine(2)], [VEND, free]];
+const LINES = [[VLOOK, () => stare(true)], [V1, () => sayLine(0)], [V2, () => sayLine(1)], [V3, () => sayLine(2)], [VEND, free]];
 function sayLine(n) { line = n; said.forEach((e, i) => e.classList.toggle('on', i === n)) }
 function address() {
   greeted = true; began = performance.now(); count.classList.add('live');
@@ -272,8 +272,8 @@ function address() {
   talk = LINES.map(([ms, fn]) => setTimeout(fn, ms)); tune();
 }
 function tune() {                                            /* his voice, picked up mid-sentence if sound comes on late */
-  const gone = (performance.now() - began) / 1000;
-  if (on && greeted && !voiced && gone < VEND / 1000 - 1) voiced = play('tonight', 1.15, null, gone);
+  const gone = () => (performance.now() - began) / 1000;
+  if (on && greeted && !voiced && gone() < 7.5) voiced = play('tonight', 1.15, null, gone);
 }
 function free() { heard = true; root.classList.remove('onair'); request() }
 function leave() {
@@ -282,12 +282,17 @@ function leave() {
 }
 addEventListener('click', e => { if (e.target.closest?.('a[href^="#"]')) free() }, true);
 addEventListener('keydown', e => { if (['Escape', 'Tab', 'End'].includes(e.key)) free() }, true);
-/* on "That's you" Walter lifts his eyes from the page and looks at the visitor */
+/* his lips and his voice keep the same clock: if the picture started late, it catches up before he speaks */
+function inStep() {
+  const due = (performance.now() - began - VLOOK) / 1000;
+  if (eyes && !look.ended && due < look.duration && Math.abs(look.currentTime - due) > .05) look.currentTime = due + .02;
+}
+/* Walter reads, greets, glances back at his page, then looks up at the visitor on "That's you" */
 function stare(yes) {
   if (yes === eyes) return; eyes = yes;
   const seen = () => { if (eyes) look.classList.add('on') };
   if (!yes) { look.classList.remove('on'); setTimeout(() => { if (!eyes) { look.pause(); look.currentTime = 0 } }, 350); return }
-  look.currentTime = 0; look.play().then(seen, seen);      /* if the browser won't play it, the still of the look is shown */
+  look.currentTime = 0; look.play().then(() => { seen(); inStep(); setTimeout(inStep, 900) }, seen);      /* if the browser won't play it, the still of the look is shown */
 }
 const at = (s, n) => timers.push(setTimeout(() => n === LIT ? lightUp() : show(n), s * 1000));
 async function countdown() {
