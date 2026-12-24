@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/baskervville.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=4">
+<link rel="stylesheet" href="assets/site.css?v=5">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -67,12 +67,12 @@
 <!-- 6:00 PM -->
 <section class="trailer" id="trailer" data-from="1080" data-to="1140">
   <div class="trailer-copy">
-    <h2 data-i="trH">The trailer is on its way.</h2>
-    <p data-i="trP">Until then, a few seconds of the town going about its evening. There is no sound. Nothing is wrong with your set.</p>
-    <button class="line-btn" id="play" type="button" aria-pressed="false" data-i="pause">Pause the picture</button>
+    <h2 data-i="trH">The trailer</h2>
+    <p data-i="trP">Fifty-nine seconds, with sound. The rest of the town keeps quiet while it plays.</p>
   </div>
   <div class="screen">
-    <video id="loop" src="assets/video/loop.mp4" poster="assets/img/street.webp" width="960" height="540" muted loop playsinline preload="none" data-label="aLoop" aria-label="Silent clips from episode one"></video>
+    <video id="film" poster="assets/img/trailer.webp" width="1920" height="1080" playsinline preload="none" disablepictureinpicture data-label="aFilm" aria-label="Trailer for See You in the Morning"></video>
+    <button class="film-btn" id="play" type="button"><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M0 0l12 7L0 14z" fill="currentColor"/></svg><span data-i="play">Play the trailer</span></button>
   </div>
 </section>
 
@@ -171,6 +171,6 @@
   <figure><img id="lightImg" src="assets/img/share.jpg" alt="" width="1280" height="720"><figcaption id="lightCap"></figcaption></figure>
   <div class="light-tools"><button type="button" class="line-btn" data-step="-1" data-i="prev">Back</button><button type="button" class="line-btn" data-step="1" data-i="next">Next</button><button type="button" class="line-btn" data-close data-i="close">Close</button></div>
 </dialog>
-<script src="assets/site.js?v=4"></script>
+<script src="assets/site.js?v=5"></script>
 </body>
 </html>
