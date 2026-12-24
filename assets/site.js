@@ -8,14 +8,14 @@ const visit = { get(k) { try { return sessionStorage.getItem(k) } catch { return
 
 /* ---------- words ---------- */
 const en = {
-  toTop: 'Back to the start', nav: 'Sections', soundPlay: 'Play sound', soundMute: 'Mute', play: 'Play the picture',
-  aLoop: 'Silent clips from episode one', back: 'Good morning. We’re glad you came back.', open: 'Open picture'
+  toTop: 'Back to the start', nav: 'Sections', soundPlay: 'Play sound', soundMute: 'Mute', 
+  aFilm: 'Trailer for See You in the Morning', back: 'Good morning. We’re glad you came back.', open: 'Open picture'
 };
 const zh = {
   skip: '跳到主要內容', toTop: '回到最前面', nav: '段落', menu: '選單', close: '關閉', soundPlay: '播放聲音', soundMute: '靜音',
   n1: '預告', n2: '故事', n3: '劇照', n4: '角色', n5: '關於', n6: '聯絡',
   heroSub: '原創懸疑影集', hook: '他們被告知，等三天就好。\u200b那是一年前的事了。', back: '早安。很高興您又回來了。', countWithMe: '跟我一起倒數', call: '好，哈洛溪鎮！\u200b跟我一起倒數！', ten: '十', nine: '九', eight: '八', seven: '七', six: '六', five: '五', four: '四', three: '三', two: '二', one: '一',
-  trH: '預告片\u200b就快到了。', trP: '在那之前，先看看鎮上平常的晚上。這段沒有聲音，您的電視沒有壞。', pause: '暫停畫面', play: '播放畫面',
+  trH: '預告片', trP: '59 秒，有聲音。播放的時候，鎮上其他地方會先安靜下來。', play: '播放預告片',
   s1: '一年前，\u200b凌晨\u00a012\u00a0點\u00a007\u00a0分，\u200b離哈洛溪鎮\u200b四十英里的地方，\u200b發生了爆炸。', s2: '全鎮的人\u200b都在看新聞。',
   s3: '哈洛溪鎮\u200b被請求\u200b等一等。\u200b三天後\u200b開始撤離。', s4: '車沒有來。',
   s5: '一年後，\u200b在南邊很遠的城市，\u200b茱恩的電視\u200b收到了一個\u200b不該收到的頻道。', s6: '是哈洛溪鎮，\u200b現場直播。\u200b她失聯的哥哥\u200b正在發熱可可。',
@@ -28,7 +28,7 @@ const zh = {
   ab4h: '怎麼做的', ab4: '畫面、人物和聲音，全部用 AI 工具一顆鏡頭一顆鏡頭做出來。您看到的人都不是真人。',
   coH: '寫信給我們', coP: '放映、媒體與製作公司洽詢。',
   endT: '明天早上見。', again: '再待一晚', foot: '所有畫面、人物與聲音皆由 AI 生成。',
-  aLoop: '第一集無聲片段', aTree: '黃昏的雪地廣場，全鎮的人圍著一棵點亮的大聖誕樹。', aDesk: '第13頻道主播華特坐在主播台後，讀著一張紙。',
+  aFilm: '《明天早上見》預告片', aTree: '黃昏的雪地廣場，全鎮的人圍著一棵點亮的大聖誕樹。', aDesk: '第13頻道主播華特坐在主播台後，讀著一張紙。',
   aMorning: '一個人獨自走在積雪的街道中央，兩旁是電線桿。', aHouse: '雪地裡一棟暗著的房子，窗上用紙膠帶貼了一個大笑臉。'
 };
 /* id, crop (desktop, mobile, focus), caption en, caption zh, alt en */
@@ -119,7 +119,7 @@ function speak() {
   document.title = lang === 'zh' ? 'See You in the Morning｜明天早上見' : 'See You in the Morning';
   const L = $('#lang'); L.textContent = pick('中文', 'English'); L.lang = pick('zh-Hant', 'en'); L.setAttribute('aria-label', pick('切換成繁體中文', 'Switch to English'));
   $$('li', strip).forEach((li, i) => { $('.cap', li).textContent = pick(pics[i][4], pics[i][5]); $('img', li).alt = pick(pics[i][6], pics[i][5]) });
-  meet(who); soundLabel(); playLabel(); section = ''; request();
+  meet(who); soundLabel(); filmLang(); section = ''; request();
 }
 $('#lang').onclick = () => {
   /* text length changes between languages, so hold the reader's place */
@@ -129,7 +129,8 @@ $('#lang').onclick = () => {
 };
 
 /* ---------- sound: silent until asked ---------- */
-let on = false, ac, out, ticking; const buf = {};
+let on = false, kept = false, ac, out, ticking; const buf = {};
+const film = $('#film'), screenEl = $('.screen'); let showing = false, quiet = 0;
 const load = id => buf[id] ??= fetch(`assets/audio/${id}.mp3?v=4`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b));
 function play(id, vol, loop, at = 0) {
   return load(id).then(b => {
@@ -138,10 +139,11 @@ function play(id, vol, loop, at = 0) {
     s.start(0, typeof at === 'function' ? at() : at); return g;
   }).catch(() => {});
 }
+const heardNow = () => showing ? !film.muted : on;             /* while the trailer plays, it is the only sound */
 function soundLabel() {
 /* the words always say what a press will do; the moving bars say that sound is playing */
-  ['#sound span', '#soundHero span'].forEach(b => { $(b).textContent = t(on ? 'soundMute' : 'soundPlay') });
-  root.classList.toggle('loud', on);
+  ['#sound span', '#soundHero span'].forEach(b => { $(b).textContent = t(heardNow() ? 'soundMute' : 'soundPlay') });
+  root.classList.toggle('loud', heardNow());
 }
 function say(id, vol = .9, at = 0) { if (on) play(id, vol, null, at) }
 /* music: each piece belongs to one place in the night, plays through once there, and fades if the visitor moves on */
@@ -158,11 +160,15 @@ let music = false;
 function hush(yes) { music = yes; bed() }                    /* the clock steps back while music plays */
 function bed() {
   if (!ac) return;
-  const now = ac.currentTime; out.gain.cancelScheduledValues(now); out.gain.setTargetAtTime(on && !document.hidden ? 1 : 0, now, .18);
+  const now = ac.currentTime; out.gain.cancelScheduledValues(now); out.gain.setTargetAtTime(on && !showing && !document.hidden ? 1 : 0, now, showing || !on || document.hidden ? .12 : .5);
   if (on && !document.hidden) ac.resume(); else setTimeout(() => { if (!on || document.hidden) ac.suspend() }, 900);
   ticking?.then(g => g?.gain.setTargetAtTime(stopped ? 0 : music ? .12 : .5, ac.currentTime, stopped ? .02 : .2));
 }
 $('#sound').onclick = $('#soundHero').onclick = () => {
+  if (showing) {                                              /* the button works on whatever is playing now */
+    if (film.muted) { film.muted = false; on = kept } else { kept = on; on = false; film.muted = true }
+    soundLabel(); return;
+  }
   on = !on;
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination);
@@ -172,12 +178,28 @@ $('#sound').onclick = $('#soundHero').onclick = () => {
 };
 document.addEventListener('visibilitychange', () => { bed(); request() });
 
-/* ---------- trailer loop ---------- */
-const loop = $('#loop'); let wants = true, near = false;
-function playLabel() { const b = $('#play'); b.textContent = t(wants ? 'pause' : 'play') }
-function roll() { wants && near ? loop.play().catch(() => {}) : loop.pause() }
-$('#play').onclick = () => { wants = !wants; playLabel(); roll() };
-new IntersectionObserver(es => { near = es[0].isIntersecting; roll() }, { threshold: .2 }).observe(loop);
+/* ---------- trailer ----------
+   It has its own voices and music, so it never shares the air: the wind, the clock and every other sound on the page
+   fade out when it starts and come back when it stops. It stops by itself once it is scrolled out of sight. */
+function filmLang() {                                         /* subtitles follow the language of the page */
+  if (!film.src || film.dataset.lang === lang) return;
+  const at = film.currentTime, go = !film.paused; film.dataset.lang = lang; film.src = `assets/video/trailer-${lang}.mp4?v=5`;
+  film.addEventListener('loadedmetadata', () => { film.currentTime = at }, { once: true }); film.preload = 'metadata'; film.load(); if (go) film.play().catch(() => {});
+}
+function air(yes) {
+  clearTimeout(quiet);
+  if (yes) { showing = true; voice?.then(g => g?.gain.setTargetAtTime(0, ac.currentTime, .12)); bed(); soundLabel() }
+  else quiet = setTimeout(() => { showing = false; bed(); soundLabel(); tune() }, 400);      /* dragging the time bar also pauses for a moment */
+}
+$('#play').onclick = () => {
+  if (!film.src) { film.dataset.lang = lang; film.src = `assets/video/trailer-${lang}.mp4?v=5` }
+  film.muted = false; film.controls = true; screenEl.classList.add('rolling'); film.focus({ preventScroll: true });
+  film.play().catch(rewind);
+};
+function rewind() { screenEl.classList.remove('rolling'); film.controls = false; film.preload = 'none'; film.load(); air(false) }
+film.addEventListener('play', () => air(true)); film.addEventListener('pause', () => air(false)); film.addEventListener('volumechange', soundLabel);
+film.addEventListener('ended', () => { if (document.fullscreenElement) document.exitFullscreen(); film.webkitExitFullscreen?.(); rewind() });
+new IntersectionObserver(es => { if (es.at(-1).intersectionRatio < .25 && !document.fullscreenElement && !film.webkitDisplayingFullscreen) film.pause() }, { threshold: .25 }).observe(film);
 
 /* ---------- the night ---------- */
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -386,8 +408,7 @@ document.addEventListener('visibilitychange', wake);
 function mode() {
   root.classList.toggle('motion', !calm.matches);
   if (calm.matches) leave();
-  if (calm.matches) wants = false;
-  playLabel(); roll(); wake(); request();
+  wake(); request();
 }
 calm.addEventListener('change', mode);
 speak(); mode();
