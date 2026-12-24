@@ -26,7 +26,7 @@ const zh = {
   ab2h: '影集', ab2: '第一季預計十集。第一集〈三天〉正在製作中。英語發音，繁體中文字幕。',
   ab3h: '創作者', ab3: '這部影集由一個人創作。', ab3b: 'Eva，創作者',
   ab4h: '怎麼做的', ab4: '畫面、人物和聲音，全部用 AI 工具一顆鏡頭一顆鏡頭做出來。您看到的人都不是真人。',
-  coH: '寫信給我們', coP: '放映、媒體與製作公司洽詢。',
+  coH: '寫信給我', coP: '放映、媒體與製作公司洽詢。',
   endT: '明天早上見。', again: '再待一晚', foot: '所有畫面、人物與聲音皆由 AI 生成。',
   aFilm: '《明天早上見》預告片', aTree: '黃昏的雪地廣場，全鎮的人圍著一棵點亮的大聖誕樹。', aDesk: '第13頻道主播華特坐在主播台後，讀著一張紙。',
   aMorning: '一個人獨自走在積雪的街道中央，兩旁是電線桿。', aHouse: '雪地裡一棟暗著的房子，窗上用紙膠帶貼了一個大笑臉。'
@@ -183,7 +183,7 @@ document.addEventListener('visibilitychange', () => { bed(); request() });
    fade out when it starts and come back when it stops. It stops by itself once it is scrolled out of sight. */
 function filmLang() {                                         /* subtitles follow the language of the page */
   if (!film.src || film.dataset.lang === lang) return;
-  const at = film.currentTime, go = !film.paused; film.dataset.lang = lang; film.src = `assets/video/trailer-${lang}.mp4?v=5`;
+  const at = film.currentTime, go = !film.paused; film.dataset.lang = lang; film.src = `assets/video/trailer-${lang}.mp4?v=7`;
   film.addEventListener('loadedmetadata', () => { film.currentTime = at }, { once: true }); film.preload = 'metadata'; film.load(); if (go) film.play().catch(() => {});
 }
 function air(yes) {
@@ -192,7 +192,7 @@ function air(yes) {
   else quiet = setTimeout(() => { showing = false; bed(); soundLabel(); tune() }, 400);      /* dragging the time bar also pauses for a moment */
 }
 $('#play').onclick = () => {
-  if (!film.src) { film.dataset.lang = lang; film.src = `assets/video/trailer-${lang}.mp4?v=5` }
+  if (!film.src) { film.dataset.lang = lang; film.src = `assets/video/trailer-${lang}.mp4?v=7` }
   film.muted = false; film.controls = true; screenEl.classList.add('rolling'); film.focus({ preventScroll: true });
   film.play().catch(rewind);
 };
@@ -412,5 +412,10 @@ function mode() {
 }
 calm.addEventListener('change', mode);
 speak(); mode();
-if (location.hash) requestAnimationFrame(() => $(location.hash)?.scrollIntoView());
+/* a reload starts the evening again from the top; a shared link such as #trailer still opens at its place */
+if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+  history.scrollRestoration = 'manual'; if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  const top = () => scrollTo({ top: 0, behavior: 'instant' }); top();
+  addEventListener('load', () => { top(); setTimeout(() => { history.scrollRestoration = 'auto' }, 300) });
+} else if (location.hash) requestAnimationFrame(() => $(location.hash)?.scrollIntoView());
 })();
